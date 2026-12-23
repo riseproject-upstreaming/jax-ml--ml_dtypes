@@ -87,6 +87,30 @@ T PyCustomFloat_CustomFloat(PyObject* object) {
   return reinterpret_cast<PyCustomFloat<T>*>(object)->value;
 }
 
+// Extracts a custom float scalar directly as `float` without widening through
+// `double`, preserving NaN sign bits on architectures (such as RISC-V) where
+// `float -> double -> float` canonicalizes NaNs.
+template <typename U>
+bool TryReadOneCustomFloatAsFloat(PyObject* arg, float* out) {
+  if (CustomFloatType<U>::type_ptr != nullptr && PyCustomFloat_Check<U>(arg)) {
+    *out = static_cast<float>(PyCustomFloat_CustomFloat<U>(arg));
+    return true;
+  }
+  return false;
+}
+
+template <typename... Ts>
+bool TryReadCustomFloatAsFloatImpl(PyObject* arg, float* out) {
+  return (TryReadOneCustomFloatAsFloat<Ts>(arg, out) || ...);
+}
+
+bool TryReadCustomFloatAsFloat(PyObject* arg, float* out) {
+  return TryReadCustomFloatAsFloatImpl<
+      bfloat16, float8_e4m3, float8_e4m3b11fnuz, float8_e4m3fn, float8_e4m3fnuz,
+      float8_e5m2, float8_e5m2fnuz, float8_e3m4, float8_e5m3fnu, float8_e8m0fnu,
+      float6_e2m3fn, float6_e3m2fn, float4_e2m1fn>(arg, out);
+}
+
 // Converts a Python object to a reduced float value. Returns true on success,
 // returns false and reports a Python error on failure.
 template <typename T>
@@ -152,6 +176,18 @@ bool CastToCustomFloat(PyObject* arg, T* output) {
         return false;
       }
       c = NarrowToFloat(value.real());
+    } else if (PyArray_IsScalar(arg, Float)) {
+      if (!ReadNumpyScalar(arg, NPY_FLOAT, &c)) {
+        return false;
+      }
+    } else if (PyArray_IsScalar(arg, Half)) {
+      half value;
+      if (!ReadNumpyScalar(arg, NPY_HALF, &value)) {
+        return false;
+      }
+      c = static_cast<float>(value);
+    } else if (TryReadCustomFloatAsFloat(arg, &c)) {
+      // Converted directly to float above.
     } else {
       double value;
       if (!ReadNumpyScalar(arg, NPY_DOUBLE, &value)) {
@@ -192,7 +228,7 @@ bool SafeCastToCustomFloat(PyObject* arg, T* output) {
 template <typename T>
 PyObject* PyCustomFloat_Float(PyObject* self) {
   T x = PyCustomFloat_CustomFloat<T>(self);
-  return PyFloat_FromDouble(static_cast<double>(static_cast<float>(x)));
+  return PyFloat_FromDouble(static_cast<double>(x));
 }
 
 // Converts a PyReduceFloat into a PyInt.
