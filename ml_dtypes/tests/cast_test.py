@@ -1196,7 +1196,7 @@ def test_float32_to_byte_custom_float_fast_path_bit_exact(target):
 def test_bfloat16_to_byte_custom_float_fast_path_bit_exact(target):
   """Verifies bfloat16 -> 1-byte custom float casts match scalar bit-exact."""
   all_bf16 = np.arange(1 << 16, dtype=np.uint16).view(bf16)
-  expected = np.array([target(float(v)) for v in all_bf16], dtype=target)
+  expected = np.array([target(v) for v in all_bf16], dtype=target)
   _assert_fast_path_bit_exact(all_bf16, target, expected)
 
 
