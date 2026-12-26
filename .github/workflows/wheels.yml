@@ -32,6 +32,11 @@ jobs:
         include:
           - os: windows-11-arm
             cibw_build: "cp311-* cp312-* cp313-* cp314-* cp314t-* cp315-* cp315t-*"
+          - os: ubuntu-24.04-riscv
+            cibw_build: "cp311-* cp312-* cp313-* cp314-* cp314t-* cp315-* cp315t-*"
+            # Temporary until NumPy publishes riscv64 wheels on PyPI (numpy/numpy#31488).
+            cibw_environment_linux: "PIP_EXTRA_INDEX_URL=https://pypi.riseproject.dev/simple PIP_PREFER_BINARY=true"
+            cibw_test_environment: "PIP_EXTRA_INDEX_URL=https://pypi.riseproject.dev/simple PIP_PREFER_BINARY=true"
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -52,7 +57,9 @@ jobs:
           CIBW_ARCHS_LINUX: auto
           CIBW_ARCHS_MACOS: universal2
           CIBW_BUILD: ${{ matrix.cibw_build }}
+          CIBW_ENVIRONMENT_LINUX: ${{ matrix.cibw_environment_linux }}
           CIBW_SKIP: "*musllinux* *i686* *win32*"
+          CIBW_TEST_ENVIRONMENT: ${{ matrix.cibw_test_environment }}
           CIBW_TEST_REQUIRES: absl-py pytest pytest-xdist
           CIBW_TEST_COMMAND: pytest -n auto {project}
           CIBW_BUILD_VERBOSITY: 1
